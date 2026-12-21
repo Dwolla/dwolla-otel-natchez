@@ -50,7 +50,7 @@ lazy val otelInstrumentationV = "2.31.1"
 // PropagationSuite is the guard: when it fails after an otelV change, move this to the newest release whose pom's
 // opentelemetry-api isn't newer than otelV.
 lazy val otelContribV = "1.62.1"
-lazy val otel4sV = "1.1.0"
+lazy val otel4sV = "1.3.0"
 
 lazy val otelBaseVersions: Map[String, String] = Map(
   "io.opentelemetry" -> otelV,
