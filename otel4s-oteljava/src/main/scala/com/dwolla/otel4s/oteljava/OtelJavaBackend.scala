@@ -16,6 +16,7 @@ import io.opentelemetry.sdk.resources.Resource as OTResource
 import io.opentelemetry.sdk.trace.SdkTracerProviderBuilder
 import io.opentelemetry.sdk.trace.`export`.SimpleSpanProcessor
 import org.typelevel.log4cats.Logger
+import org.typelevel.otel4s.context.ContextManager
 import org.typelevel.otel4s.metrics.MeterProvider
 import org.typelevel.otel4s.oteljava.OtelJava
 import org.typelevel.otel4s.oteljava.context.LocalContextProvider
@@ -33,6 +34,9 @@ final class OtelJavaBackend[F[_] : Async : LocalContextProvider : Random] privat
 ) extends Backend[F] {
 
   override def start(settings: OtelAtDwollaSettings[F]): Resource[F, (TracerProvider[F], MeterProvider[F])] =
+    startWithContextManager(settings).map { case (tracerProvider, meterProvider, _) => (tracerProvider, meterProvider) }
+
+  private[oteljava] def startWithContextManager(settings: OtelAtDwollaSettings[F]): Resource[F, (TracerProvider[F], MeterProvider[F], ContextManager[F])] =
     for {
       dispatcher <- Dispatcher.parallel[F](await = true)
       spanLogger <- settings.spanLogging.traverse(_.fromName("com.dwolla.otel4s.oteljava.LoggedSpans").toResource)
@@ -40,7 +44,7 @@ final class OtelJavaBackend[F[_] : Async : LocalContextProvider : Random] privat
       otelJava <- OtelJava.autoConfigured[F](configure(settings, detected, dispatcher, spanLogger))
       // acquired after the SDK, so released before it shuts down
       _ <- startupHooks.traverse_(_(otelJava.underlying))
-    } yield (otelJava.tracerProvider, otelJava.meterProvider)
+    } yield (otelJava.tracerProvider, otelJava.meterProvider, otelJava.contextManager)
 
   private def configure(settings: OtelAtDwollaSettings[F], detected: List[(SignalResource[F], OTResource)], dispatcher: Dispatcher[F], spanLogger: Option[Logger[F]])
                        (builder: AutoConfiguredOpenTelemetrySdkBuilder): AutoConfiguredOpenTelemetrySdkBuilder = {
@@ -124,6 +128,18 @@ object OtelJavaBackend {
      */
     def registerGlobally: OtelAtDwollaBuilder[F, OtelJavaBackend[F], E] =
       builder.mapBackend(_.copy(globalRegistration = true))
+
+    /**
+     * As `build`, and also returns otel4s's `ContextManager[F]` for the SDK's context, for libraries that need one
+     * (e.g. an HTTP client metrics middleware). Its `providers` are exactly what `build` would have returned. It
+     * replaces `build` rather than accompanying it: each call starts its own SDK, so call it once per application.
+     */
+    def buildWithContextManager(implicit providers: ProvidersFor[F, E]): Resource[F, OtelJavaTelemetry[F, providers.Out]] =
+      builder.startWith { (backend, settings) =>
+        backend.startWithContextManager(settings).map { case (tracerProvider, meterProvider, contextManager) =>
+          OtelJavaTelemetry(providers(tracerProvider, meterProvider), contextManager)
+        }
+      }
 
     /** Acquire `hook` once the SDK has started; it is released before the SDK shuts down. */
     def withStartupHook(hook: OpenTelemetry => Resource[F, Unit]): OtelAtDwollaBuilder[F, OtelJavaBackend[F], E] =

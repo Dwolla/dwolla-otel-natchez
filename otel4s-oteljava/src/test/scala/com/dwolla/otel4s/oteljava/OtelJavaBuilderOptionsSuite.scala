@@ -13,6 +13,7 @@ import io.opentelemetry.sdk.metrics.{Aggregation, ExplicitBucketHistogramOptions
 import io.opentelemetry.sdk.metrics.data.MetricData
 import munit.CatsEffectSuite
 import org.typelevel.log4cats.testing.TestingLoggerFactory
+import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.metrics.BucketBoundaries
 
 import scala.jdk.CollectionConverters.*
@@ -146,6 +147,75 @@ class OtelJavaBuilderOptionsSuite extends CatsEffectSuite with NoInheritedOtelEn
       histogramBoundaries(t => t.attachTo(metricsBuilder.withView(firstSelector, firstView).withView(secondSelector, secondView)), "first.duration", "second.duration")
         .map(assertEquals(_, Map("first.duration" -> viewBoundaries, "second.duration" -> List(1.0, 2.0))))
     }
+  }
+
+  test("buildWithContextManager's ContextManager restores the context of a span from its TracerProvider") {
+    withRandom { implicit random =>
+      InMemoryTelemetry().attachTo(OtelJavaAtDwolla[IO]("foo-service", "1.2.3", DwollaEnvironment.Local).withTracing)
+        .buildWithContextManager
+        .use { otel =>
+          otel.providers.get("test").flatMap { tracer =>
+            tracer.span("captured-span")
+              .use(span => otel.contextManager.captureScope.tupleLeft(span.context))
+              .flatMap { case (spanContext, restoreCaptured) =>
+                (tracer.currentSpanContext, restoreCaptured(tracer.currentSpanContext)).mapN { (outside, restored) =>
+                  assertEquals(outside, None)
+                  assertEquals(restored, spanContext.some)
+                }
+              }
+          }
+        }
+    }
+  }
+
+  test("a measurement recorded in a context buildWithContextManager's ContextManager restored has that context's span as its exemplar") {
+    withRandom { implicit random =>
+      val telemetry = InMemoryTelemetry()
+      telemetry.attachTo(OtelJavaAtDwolla[IO]("foo-service", "1.2.3", DwollaEnvironment.Local).withTracing.withMetrics)
+        .buildWithContextManager
+        .use { otel =>
+          val (tracerProvider, meterProvider) = otel.providers
+          (tracerProvider.get("test"), meterProvider.get("test").flatMap(_.counter[Long]("test.calls").create)).flatMapN { (tracer, counter) =>
+            tracer.span("captured-span")
+              .use(span => otel.contextManager.captureScope.tupleLeft(span.context))
+              .flatMap { case (spanContext, restoreCaptured) =>
+                restoreCaptured(counter.inc(Attribute("context", "restored"))) >>
+                  counter.inc(Attribute("context", "none")) >>
+                  IO(telemetry.metrics.collectAllMetrics().asScala.toList).map { metrics =>
+                    val exemplarSpanIds =
+                      metrics.filter(_.getName == "test.calls")
+                        .flatMap(_.getLongSumData.getPoints.asScala)
+                        .map(point => point.getAttributes.get(stringKey("context")) -> point.getExemplars.asScala.map(_.getSpanContext.getSpanId).toList)
+                        .toMap
+                    assertEquals(exemplarSpanIds, Map("restored" -> List(spanContext.spanIdHex), "none" -> Nil))
+                  }
+              }
+          }
+        }
+    }
+  }
+
+  test("buildWithContextManager on a metrics-only builder returns its MeterProvider") {
+    withRandom { implicit random =>
+      val telemetry = InMemoryTelemetry()
+      telemetry.attachTo(metricsBuilder)
+        .buildWithContextManager
+        .use { otel =>
+          otel.providers.get("test").flatMap(_.counter[Long]("test.calls").create).flatMap { counter =>
+            otel.contextManager.captureScope.flatMap(restoreCaptured => restoreCaptured(counter.inc()))
+          } >> IO(telemetry.metrics.collectAllMetrics().asScala.toList)
+        }
+        .map { metrics =>
+          assertEquals(metrics.filter(_.getName == "test.calls").flatMap(_.getLongSumData.getPoints.asScala).map(_.getValue), List(1L))
+        }
+    }
+  }
+
+  test("buildWithContextManager requires an enabled signal") {
+    val errors = compileErrors(
+      """def noSignals(implicit random: Random[IO]) = OtelJavaAtDwolla[IO]("foo-service", "1.2.3", DwollaEnvironment.Local).buildWithContextManager"""
+    )
+    assert(errors.contains("enable at least one signal"), errors)
   }
 
   test("withView requires withMetrics") {
