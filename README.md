@@ -111,6 +111,32 @@ for {
 
 With one signal, `.use { implicit meterProvider => ... }` works on either version.
 
+For libraries that need otel4s's `ContextManager[F]` (for example, an HTTP client metrics middleware), call
+`buildWithContextManager` in place of `build` (not in addition to it). Its `providers` are what `build` would have
+returned, and its `contextManager` is the `ContextManager[F]` for the same SDK. Like `build`, each call starts its own
+SDK, so call it once per application.
+
+```scala
+import cats.effect._
+import cats.effect.std.Random
+import com.dwolla.otel4s.oteljava.OtelJavaAtDwolla
+import com.dwolla.tracing.DwollaEnvironment
+import org.typelevel.otel4s.context.ContextManager
+import org.typelevel.otel4s.metrics.MeterProvider
+
+Random.scalaUtilRandom[IO].flatMap { implicit random =>
+  OtelJavaAtDwolla[IO]("foo-service", BuildInfo.version, DwollaEnvironment.Local)
+    .withMetrics
+    .buildWithContextManager
+    .use { otel =>
+      implicit val meterProvider: MeterProvider[IO] = otel.providers
+      implicit val contextManager: ContextManager[IO] = otel.contextManager
+      // libraries that need a MeterProvider and a ContextManager find them here
+      ???
+    }
+}
+```
+
 Every default is an overridable property: any `OTEL_*` environment variable or `otel.*` system property wins.
 `OTEL_SERVICE_NAME` and a `service.name` in `OTEL_RESOURCE_ATTRIBUTES` both override the service name given to the
 builder. `OTEL_RESOURCE_DISABLED_KEYS` removes any resource attribute, including Dwolla's `service.version` and

@@ -10,7 +10,7 @@ import scala.annotation.implicitNotFound
  * `MeterProvider[F]`, or both as `(TracerProvider[F], MeterProvider[F])`, tracer first regardless of the
  * order the signals were enabled in.
  */
-@implicitNotFound("enable at least one signal with withTracing and/or withMetrics before calling build")
+@implicitNotFound("enable at least one signal with withTracing and/or withMetrics before building")
 sealed trait ProvidersFor[F[_], Enabled] {
   type Out
   def apply(tracerProvider: TracerProvider[F], meterProvider: MeterProvider[F]): Out

@@ -4,13 +4,15 @@ import cats.effect.*
 import cats.effect.std.Random
 import com.dwolla.tracing.DwollaEnvironment
 import munit.CatsEffectSuite
+import org.typelevel.otel4s.context.ContextManager
 import org.typelevel.otel4s.metrics.MeterProvider
 import org.typelevel.otel4s.trace.TracerProvider
 
-/** Stands in for otel4s-tagless / otel4s-smithy4s syntax: the same implicit signature. */
+/** Stands in for otel4s-tagless / otel4s-smithy4s syntax, and an HTTP client metrics middleware: the same implicit signatures. */
 object LibrarySyntax {
   def tracerProviderInScope[F[_]](implicit tp: TracerProvider[F]): TracerProvider[F] = tp
   def meterProviderInScope[F[_]](implicit mp: MeterProvider[F]): MeterProvider[F] = mp
+  def contextManagerInScope[F[_] : ContextManager]: ContextManager[F] = ContextManager[F]
 }
 
 class CallSiteSuite extends CatsEffectSuite with NoInheritedOtelEnvironment {
@@ -41,6 +43,15 @@ class CallSiteSuite extends CatsEffectSuite with NoInheritedOtelEnvironment {
       builder.withTracing.withMetrics.build.use { pair =>
         implicit val (tp, mp) = pair
         IO(assert((LibrarySyntax.tracerProviderInScope[IO] eq tp) && (LibrarySyntax.meterProviderInScope[IO] eq mp)))
+      }
+    }
+  }
+
+  test("buildWithContextManager's ContextManager goes into implicit scope with `implicit val`, satisfying a context bound") {
+    withRandom { implicit random =>
+      builder.withMetrics.buildWithContextManager.use { otel =>
+        implicit val cm: ContextManager[IO] = otel.contextManager
+        IO(assert(LibrarySyntax.contextManagerInScope[IO] eq cm))
       }
     }
   }

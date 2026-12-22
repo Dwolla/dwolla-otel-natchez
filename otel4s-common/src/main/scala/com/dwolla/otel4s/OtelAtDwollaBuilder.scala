@@ -31,6 +31,9 @@ final class OtelAtDwollaBuilder[F[_], B <: Backend[F], Enabled] private (setting
 
   private[otel4s] def mapBackend(f: B => B): OtelAtDwollaBuilder[F, B, Enabled] =
     new OtelAtDwollaBuilder(settings, f(backend))
+
+  private[otel4s] def startWith[A](start: (B, OtelAtDwollaSettings[F]) => Resource[F, A]): Resource[F, A] =
+    start(backend, settings)
 }
 
 object OtelAtDwollaBuilder {
