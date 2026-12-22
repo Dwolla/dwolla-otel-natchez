@@ -130,7 +130,7 @@ lazy val core = crossProject(JVMPlatform)
       "io.opentelemetry" % "opentelemetry-api" % otelV % Test,
       "io.opentelemetry.semconv" % "opentelemetry-semconv" % "1.45.0" % Test,
       "io.opentelemetry.semconv" % "opentelemetry-semconv-incubating" % "1.37.0-alpha" % Test,
-      "org.scalameta" %%% "munit" % "1.3.6" % Test,
+      "org.scalameta" %%% "munit" % "1.3.7" % Test,
     ),
   )
   .jvmSettings(
@@ -233,7 +233,7 @@ lazy val natchez = crossProject(JVMPlatform)
         "io.opentelemetry" % "opentelemetry-sdk-testing" % otelV % Test,
         "io.opentelemetry.semconv" % "opentelemetry-semconv" % "1.45.0" % Test,
         "io.opentelemetry.semconv" % "opentelemetry-semconv-incubating" % "1.37.0-alpha" % Test,
-        "org.scalameta" %%% "munit" % "1.3.6" % Test,
+        "org.scalameta" %%% "munit" % "1.3.7" % Test,
         "org.typelevel" %%% "munit-cats-effect" % "2.2.1" % Test,
         "org.typelevel" %%% "log4cats-testing" % "2.8.0" % Test,
       )
@@ -265,7 +265,7 @@ lazy val `dwolla-xray-annotations` = crossProject(JVMPlatform)
     name := "dwolla-xray-annotations",
     description := "Constants for OTel attribute names that should be indexed by X-Ray as annotations",
     libraryDependencies ++= Seq(
-      "org.scalameta" %%% "munit" % "1.3.6" % Test,
+      "org.scalameta" %%% "munit" % "1.3.7" % Test,
     ),
   )
   .jvmSettings(
@@ -305,7 +305,7 @@ lazy val otel4sCommon = crossProject(JVMPlatform)
           "org.typelevel" %%% "cats-effect" % catsEffectV,
           "org.typelevel" %%% "log4cats-core" % "2.8.0",
           "org.typelevel" %%% "log4cats-testing" % "2.8.0" % Test,
-          "org.scalameta" %%% "munit" % "1.3.6" % Test,
+          "org.scalameta" %%% "munit" % "1.3.7" % Test,
           "org.scalameta" %%% "munit-scalacheck" % "1.3.1" % Test,
           "org.typelevel" %%% "munit-cats-effect" % "2.2.1" % Test,
         )
@@ -372,7 +372,7 @@ lazy val otel4sOteljava = crossProject(JVMPlatform)
           "io.opentelemetry" % "opentelemetry-sdk-testing" % otelV % Test,
           // otel4s can't advise attribute keys, so a test creates that histogram through the Java API
           "io.opentelemetry" % "opentelemetry-api-incubator" % s"$otelV-alpha" % Test,
-          "org.scalameta" %%% "munit" % "1.3.6" % Test,
+          "org.scalameta" %%% "munit" % "1.3.7" % Test,
           "org.typelevel" %%% "munit-cats-effect" % "2.2.1" % Test,
           "org.typelevel" %%% "log4cats-testing" % "2.8.0" % Test,
         )
@@ -399,7 +399,7 @@ lazy val otel4sOteljavaRuntimeMetrics = crossProject(JVMPlatform)
           // with the rest of OpenTelemetry Java
           "io.opentelemetry" % "opentelemetry-api-incubator" % s"$otelV-alpha",
           "io.opentelemetry" % "opentelemetry-sdk-testing" % otelV % Test,
-          "org.scalameta" %%% "munit" % "1.3.6" % Test,
+          "org.scalameta" %%% "munit" % "1.3.7" % Test,
           "org.typelevel" %%% "munit-cats-effect" % "2.2.1" % Test,
         )
       else Seq.empty
@@ -423,7 +423,7 @@ lazy val otel4sOteljavaAwsEcs = crossProject(JVMPlatform)
           "org.http4s" %%% "http4s-circe" % "0.23.39",
           "io.opentelemetry" % "opentelemetry-sdk-testing" % otelV % Test,
           "org.http4s" %%% "http4s-dsl" % "0.23.39" % Test,
-          "org.scalameta" %%% "munit" % "1.3.6" % Test,
+          "org.scalameta" %%% "munit" % "1.3.7" % Test,
           "org.typelevel" %%% "munit-cats-effect" % "2.2.1" % Test,
           "org.typelevel" %%% "cats-effect-testkit" % catsEffectV % Test,
           "org.typelevel" %%% "log4cats-testing" % "2.8.0" % Test,
@@ -445,7 +445,7 @@ lazy val otel4sOteljavaEndToEnd = crossProject(JVMPlatform)
       if (isOtel4sScalaVersion.value)
         Seq(
           "com.dimafeng" %% "testcontainers-scala-core" % "0.44.1" % Test,
-          "org.scalameta" %%% "munit" % "1.3.6" % Test,
+          "org.scalameta" %%% "munit" % "1.3.7" % Test,
           "org.typelevel" %%% "munit-cats-effect" % "2.2.1" % Test,
         )
       else Seq.empty
