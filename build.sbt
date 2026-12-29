@@ -37,7 +37,7 @@ lazy val root = tlCrossRootProject.aggregate(
   otel4sOteljavaEndToEnd,
 )
 
-lazy val catsEffectV = "3.7.1"
+lazy val catsEffectV = "3.7.2"
 
 // Every stable io.opentelemetry artifact is declared at otelV; checkOtelVersions enforces that the
 // resolved classpath agrees, because mixed OTel Java versions fail at runtime (NoClassDefFoundError).
